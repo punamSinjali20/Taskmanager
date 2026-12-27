@@ -2,6 +2,8 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Taskmanager.Models;
+using Taskmanager.Services;
+using System.Linq;
 
 namespace Taskmanager
 {
@@ -9,8 +11,13 @@ namespace Taskmanager
     {
         static List<TaskItem> tasks = new List<TaskItem>();
         static int nextTaskId = 1;
+        static TaskFileService fileService = new TaskFileService();
+        static TaskLogService logService = new TaskLogService();
+
         static void Main(string[] args)
         {
+            tasks = fileService.LoadTasks();
+            nextTaskId = tasks.Count > 0 ? tasks.Max(t => t.TaskId) + 1 : 1;
             bool running = true;
             while (running)
             {
@@ -23,6 +30,8 @@ namespace Taskmanager
                 Console.WriteLine("6. Exit");
                 Console.WriteLine("7. Sort Tasks by Due Date");
                 Console.WriteLine("8. Sort Tasks by Priority");
+                Console.WriteLine("9. View Overdue Tasks");
+                Console.WriteLine("10. View Upcoming Tasks");
 
                 int choice;
 
@@ -31,18 +40,19 @@ namespace Taskmanager
                     Console.Write("Enter your choice: ");
 
                     if (int.TryParse(Console.ReadLine(), out choice) &&
-                        choice >= 1 && choice <= 8)
+                        choice >= 1 && choice <= 10)
                     {
                         break;
                     }
 
-                    Console.WriteLine("Invalid choice. Please select between 1 and 8.");
+                    Console.WriteLine("Invalid choice. Please select between 1 and 10.");
                 }
 
                 switch (choice)
                 {
                     case 1:
                         AddTask();
+                        fileService.SaveTasks(tasks);
                         break;
                     case 2:
                         ViewTasks();
@@ -52,9 +62,11 @@ namespace Taskmanager
                         break;
                     case 4:
                         UpdateTask();
+                        fileService.SaveTasks(tasks);
                         break;
                     case 5:
                         DeleteTask();
+                        fileService.SaveTasks(tasks);
                         break;
                     case 6:
                         running = false;
@@ -66,6 +78,12 @@ namespace Taskmanager
                     case 8:
                         SortTasksByPriority();
                         break;
+                    case 9:
+                        ViewOverdueTasks();
+                        break;
+                    case 10:
+                        ViewUpcomingTasks();
+                        break;
                     default:
                         Console.WriteLine("Invalid chpice.Try again.");
                         break;
@@ -74,8 +92,17 @@ namespace Taskmanager
         }
         static void AddTask()
         {
-            Console.Write("Enter task title: ");
-            string title = Console.ReadLine();
+            string title;
+            while(true)
+            {
+                Console.Write("Enter task title: ");
+                title = Console.ReadLine();
+                if(!string.IsNullOrWhiteSpace(title))
+                {
+                    break;
+                }
+                Console.WriteLine("Title cannot be empty.Please try again.");
+            }
             DateTime dueDate;
 
             while (true)
@@ -116,8 +143,8 @@ namespace Taskmanager
             string assignee = Console.ReadLine();
             Console.Write("Enter task description: ");
             string description = Console.ReadLine();
-            TaskItem newTask=new TaskItem();
-            newTask.TaskId = nextTaskId;
+            TaskItem newTask=new TaskItem(nextTaskId);
+            nextTaskId++;
             nextTaskId++;
             newTask.Title = title;
             newTask.DueDate= dueDate;
@@ -126,6 +153,7 @@ namespace Taskmanager
             newTask.Description = description;
             newTask.Status = Status.ToDo;
             tasks.Add(newTask);
+            logService.LogActivity($"Task {newTask.TaskId} created: {newTask.Title}");
             Console.WriteLine("Task added successfully!");
         }
         static void ViewTasks()
@@ -184,6 +212,7 @@ namespace Taskmanager
                 Console.WriteLine("Invalid choice. Please select 1, 2 or 3.");
             }
             task.Status = (Status)(statusChoice - 1);
+            logService.LogActivity($"Task {task.TaskId} status updated to {task.Status}");
             Console.WriteLine("Task status updated successfully!");
 
         }
@@ -261,6 +290,45 @@ namespace Taskmanager
             tasks.Sort((a,b)=>b.Priority.CompareTo(a.Priority));
             Console.WriteLine("Tasks sorted by priority successfully!");
             ViewTasks();
+        }
+        static void ViewOverdueTasks()
+        {
+            var overdueTasks = tasks.FindAll(t => t.DueDate < DateTime.Today && t.Status != Status.Done);
+            if(overdueTasks.Count==0)
+            {
+                Console.WriteLine("No overdue tasks found.");
+                return;
+            }
+            Console.WriteLine("====OVERDUE TASKS====");
+            foreach (TaskItem task in overdueTasks)
+            {
+                Console.WriteLine($"Task ID: {task.TaskId}");
+                Console.WriteLine($"Title: {task.Title}");
+                Console.WriteLine($"Due Date: {task.DueDate:dd/MM/yyyy}");
+                Console.WriteLine($"Status: {task.Status}");
+                Console.WriteLine("-----------------------");
+            }
+        }
+        static void ViewUpcomingTasks()
+        {
+            var upcomingTasks = tasks.FindAll(t =>
+            t.DueDate >= DateTime.Today &&
+            t.DueDate <= DateTime.Today.AddDays(7) &&
+            t.Status != Status.Done);
+            if(upcomingTasks.Count==0)
+            {
+                Console.WriteLine("No upcoming tasks found.");
+                return;
+            }
+            Console.WriteLine("====UPCOMING TASKS=====");
+            foreach(TaskItem task in upcomingTasks)
+            {
+                Console.WriteLine($"Task ID: {task.TaskId}");
+                Console.WriteLine($"Title: {task.Title}");
+                Console.WriteLine($"Due Date: {task.DueDate:dd/MM/yyyy}");
+                Console.WriteLine($"Status: {task.Status}");
+                Console.WriteLine("----------------------");
+            }
         }
     }
 }

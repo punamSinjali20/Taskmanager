@@ -7,8 +7,24 @@ namespace Taskmanager
 {
     public class TaskItem
     {
-        public int TaskId { get; set; }
-        public string Title { get; set; } = string.Empty;//property starts with an empty text value
+        public TaskItem(int taskId)
+        {
+            TaskId = taskId;
+        }
+        public int TaskId { get; private set; }
+        private string title = string.Empty;
+        public string Title
+        {
+            get {  return title; }
+            set
+            {
+                if(string.IsNullOrWhiteSpace(value))
+                {
+                    throw new ArgumentException("Task title cannot be empty.");
+                }
+                title = value;
+            }
+        }
         public DateTime DueDate {  get; set; }
         public Priority Priority { get; set; }
         public Status Status {  get; set; }
