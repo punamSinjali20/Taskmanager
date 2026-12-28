@@ -10,6 +10,7 @@ namespace Taskmanager
    class Program
     {
         static List<TaskItem> tasks = new List<TaskItem>();
+        static TaskService taskService = new TaskService(tasks);
         static int nextTaskId = 1;
         static TaskFileService fileService = new TaskFileService();
         static TaskLogService logService = new TaskLogService();
@@ -17,6 +18,7 @@ namespace Taskmanager
         static void Main(string[] args)
         {
             tasks = fileService.LoadTasks();
+            taskService = new TaskService(tasks);
             nextTaskId = tasks.Count > 0 ? tasks.Max(t => t.TaskId) + 1 : 1;
             bool running = true;
             while (running)
@@ -143,8 +145,10 @@ namespace Taskmanager
             string assignee = Console.ReadLine();
             Console.Write("Enter task description: ");
             string description = Console.ReadLine();
-            TaskItem newTask=new TaskItem(nextTaskId);
-            nextTaskId++;
+            Console.Write("Enter project name: ");
+            string projectName = Console.ReadLine() ?? string.Empty;
+            ProjectTask newTask = new ProjectTask(nextTaskId);
+            newTask.ProjectName = projectName;
             nextTaskId++;
             newTask.Title = title;
             newTask.DueDate= dueDate;
@@ -152,7 +156,7 @@ namespace Taskmanager
             newTask.Assignee = assignee;
             newTask.Description = description;
             newTask.Status = Status.ToDo;
-            tasks.Add(newTask);
+            taskService.AddTask(newTask);
             logService.LogActivity($"Task {newTask.TaskId} created: {newTask.Title}");
             Console.WriteLine("Task added successfully!");
         }
@@ -172,6 +176,11 @@ namespace Taskmanager
                 Console.WriteLine($"Assignee: {task.Assignee}");
                 Console.WriteLine($"Description: {task.Description}");
                 Console.WriteLine($"Status: {task.Status}");
+                if (task is ProjectTask projectTask)
+                {
+                    Console.WriteLine($"Project: {projectTask.ProjectName}");
+                }
+                task.DisplayTaskType();
                 Console.WriteLine("-------------------------");
             }
         }
@@ -231,13 +240,13 @@ namespace Taskmanager
 
                 Console.WriteLine("Invalid Task ID. Please enter a positive number.");
             }
-            TaskItem task = tasks.Find(t => t.TaskId == taskId);
+            TaskItem? task = taskService.SearchTask(taskId);
             if (task == null)
             {
                 Console.WriteLine("Task not found");
                 return;
             }
-            tasks.Remove(task);
+            taskService.DeleteTask(taskId); 
             Console.WriteLine("Task deleted successfully!");
         }
         static void SearchTask()
@@ -255,8 +264,8 @@ namespace Taskmanager
 
                 Console.WriteLine("Invalid Task ID. Please enter a positive number.");
             }
-            TaskItem task=tasks.Find(t=>t.TaskId == taskId);
-            if(task==null)
+            TaskItem? task = taskService.SearchTask(taskId);
+            if (task==null)
             {
                 Console.WriteLine("Task not found");
                 return;
